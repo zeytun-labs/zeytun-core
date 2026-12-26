@@ -20,9 +20,15 @@ def build(target, tag):
     settings = {
         "macos-aarch64": ("darwin", "arm64", "1", "DEFAULT_BUILD_TAGS", "zeytun-core"),
         "windows-x86_64": ("windows", "amd64", "0", "DEFAULT_BUILD_TAGS_WINDOWS", "zeytun-core.exe"),
+        # Upstream's "purego" variant: no C toolchain, Cronet loaded at runtime
+        # from libcronet.so next to the executable (searched before LD_LIBRARY_PATH,
+        # which the kernel ignores once setcap grants TUN capabilities).
+        "linux-x86_64": ("linux", "amd64", "0", "DEFAULT_BUILD_TAGS", "zeytun-core"),
     }
     goos, arch, cgo, tags_file, executable = settings[target]
     tags = (ROOT / "release" / tags_file).read_text().strip() + ",with_grpc,with_v2ray_api"
+    if goos == "linux":
+        tags += ",with_purego"
     flags = (ROOT / "release/LDFLAGS").read_text().strip()
     commit = run("git", "rev-parse", "HEAD")
     stage = ROOT / "dist" / target
@@ -33,18 +39,19 @@ def build(target, tag):
         "-ldflags", f"-X github.com/sagernet/sing-box/constant.Version={tag} {flags} -s -w -buildid=",
         "-o", str(stage / executable), "./cmd/sing-box",
     ], cwd=ROOT, env=env, check=True)
-    if goos == "windows":
+    cronet = {"windows": "windows_amd64/libcronet.dll", "linux": "linux_amd64/libcronet.so"}.get(goos)
+    if cronet:
         # Use the same pinned Cronet revision as go.mod and the upstream packager.
         revision = (ROOT / ".github/CRONET_GO_VERSION").read_text().strip()
         if revision[:12] not in (ROOT / "go.mod").read_text():
-            raise ValueError("Cronet DLL revision does not match go.mod")
-        checkout = Path(os.environ["RUNNER_TEMP"]) / "cronet-dll"
+            raise ValueError("Cronet library revision does not match go.mod")
+        checkout = Path(os.environ["RUNNER_TEMP"]) / "cronet-lib"
         run("git", "init", str(checkout))
         run("git", "-C", str(checkout), "remote", "add", "origin", "https://github.com/sagernet/cronet-go.git")
-        run("git", "-C", str(checkout), "sparse-checkout", "set", "--no-cone", "/lib/windows_amd64/libcronet.dll")
+        run("git", "-C", str(checkout), "sparse-checkout", "set", "--no-cone", f"/lib/{cronet}")
         run("git", "-C", str(checkout), "fetch", "--depth=1", "--filter=blob:none", "origin", revision)
         run("git", "-C", str(checkout), "checkout", "FETCH_HEAD")
-        shutil.copy2(checkout / "lib/windows_amd64/libcronet.dll", stage / "libcronet.dll")
+        shutil.copy2(checkout / "lib" / cronet, stage / Path(cronet).name)
     subprocess.run([str(stage / executable), "version"], cwd=stage, check=True)
     config = stage / "smoke.json"
     config.write_text('{"outbounds":[{"type":"direct","tag":"direct"}]}\n')

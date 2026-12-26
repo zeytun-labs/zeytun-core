@@ -20,7 +20,7 @@ def asset(name):
 
 manifest = {
     "schema": 1, "repository": "zeytun-labs/zeytun-core", "tag": tag, "commit": commit,
-    "assets": {target: asset(f"zeytun-core-{target}.zip") for target in ("macos-aarch64", "windows-x86_64")},
+    "assets": {target: asset(f"zeytun-core-{target}.zip") for target in ("macos-aarch64", "windows-x86_64", "linux-x86_64")},
     "source": asset(source.name),
 }
 (dist / "core-release.json").write_text(json.dumps(manifest, indent=2) + "\n")
