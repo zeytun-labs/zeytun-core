@@ -28,6 +28,9 @@ jobs:
             runner: macos-15
           - target: windows-x86_64
             runner: windows-latest
+          # Oldest supported glibc, like the app's Linux build.
+          - target: linux-x86_64
+            runner: ubuntu-22.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -81,5 +84,5 @@ jobs:
           set -euo pipefail
           gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --prerelease --title "Zeytun core $RELEASE_TAG" \
-            --notes 'Production desktop core for macOS Apple Silicon and Windows x64. App CI downloads these binaries using a committed SHA-256 pin. See core-release.json for the source commit and asset digests; corresponding source and build settings are included.'
+            --notes 'Production desktop core for macOS Apple Silicon, Windows x64 and Linux x64. App CI downloads these binaries using a committed SHA-256 pin. See core-release.json for the source commit and asset digests; corresponding source and build settings are included.'
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
